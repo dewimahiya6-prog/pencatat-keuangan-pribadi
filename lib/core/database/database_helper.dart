@@ -49,5 +49,19 @@ class DatabaseHelper {
         FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE RESTRICT
       )
     ''');
+
+    // 3. Masukkan Data Kategori Awal (Biar Dropdown & Foreign Key aman)
+    await db.insert('categories', {
+      'name': 'Makanan', 'type': 'expense', 'created_at': DateTime.now().toIso8601String()
+    });
+    await db.insert('categories', {
+      'name': 'Transportasi', 'type': 'expense', 'created_at': DateTime.now().toIso8601String()
+    });
+    await db.insert('categories', {
+      'name': 'Gaji', 'type': 'income', 'created_at': DateTime.now().toIso8601String()
+    });
+    await db.insert('categories', {
+      'name': 'Belanja', 'type': 'expense', 'created_at': DateTime.now().toIso8601String()
+    });
   }
 }
