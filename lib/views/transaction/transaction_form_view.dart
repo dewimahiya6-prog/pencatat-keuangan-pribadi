@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 class TransactionFormView extends StatefulWidget {
   @override
+  // Perhatikan: Ada garis bawah (_) di depan TransactionFormViewState
   _TransactionFormViewState createState() => _TransactionFormViewState();
 }
 
@@ -23,7 +24,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
     {'id': 4, 'name': 'Belanja'},
   ];
 
-  // Jangan lupa hapus controller kalau halaman ditutup (biar hemat memori)
   @override
   void dispose() {
     _amountController.dispose();
@@ -31,7 +31,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
     super.dispose();
   }
 
-  // Fungsi buat munculin kalender pilih tanggal
   Future<void> _pickDate() async {
     DateTime? pickedDate = await showDatePicker(
       context: context,
@@ -57,11 +56,10 @@ class _TransactionFormViewState extends State<TransactionFormView> {
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
-          key: _formKey, // 2. Aktifin form key
-          // Pakai ListView biar bisa discroll kalau keyboard muncul
+          key: _formKey,
           child: ListView( 
             children: [
-              // 3. Input Nominal (Amount) + VALIDASI
+              // Input Nominal
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
@@ -77,14 +75,14 @@ class _TransactionFormViewState extends State<TransactionFormView> {
                   }
                   final amount = double.tryParse(value);
                   if (amount == null || amount <= 0) {
-                    return 'Nominal harus lebih dari 0'; // Pesan error merah
+                    return 'Nominal harus lebih dari 0'; 
                   }
                   return null; 
                 },
               ),
               SizedBox(height: 16), 
 
-              // 4. Dropdown Pilih Kategori
+              // Dropdown Pilih Kategori
               DropdownButtonFormField<int>(
                 decoration: InputDecoration(
                   labelText: 'Kategori',
@@ -108,7 +106,7 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 16),
 
-              // 5. Pilih Tanggal
+              // Pilih Tanggal
               InkWell(
                 onTap: _pickDate,
                 child: InputDecorator(
@@ -118,7 +116,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
                     prefixIcon: Icon(Icons.calendar_today),
                   ),
                   child: Text(
-                    // Format Tanggal: YYYY-MM-DD
                     '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}',
                     style: TextStyle(fontSize: 16),
                   ),
@@ -126,7 +123,7 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 16),
 
-              // 6. Input Catatan (Note)
+              // Input Catatan
               TextFormField(
                 controller: _noteController,
                 decoration: InputDecoration(
@@ -138,15 +135,13 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 24), 
               
-              // 7. Tombol Simpan
+              // Tombol Simpan
               ElevatedButton(
                 onPressed: () {
                   if (_formKey.currentState!.validate()) {
-                    // --- LOGIC SIMPAN (Sementara di-print dulu) ---
                     print('=== DATA MAU DISIMPAN ===');
                     print('Kategori ID : $_selectedCategoryId');
                     print('Nominal     : ${_amountController.text}');
-                    print('Tanggal     : ${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}');
                     print('Catatan     : ${_noteController.text}');
 
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -161,9 +156,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
                   backgroundColor: Colors.blue,
                   foregroundColor: Colors.white,
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
                 ),
                 child: Text(
                   'Simpan Transaksi',
