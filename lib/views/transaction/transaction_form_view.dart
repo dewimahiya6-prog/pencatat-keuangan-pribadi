@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
+import '../../data/models/transaction_model.dart';
+import '../../data/repositories/transaction_repository.dart';
 
 class TransactionFormView extends StatefulWidget {
   @override
-  // Perhatikan: Ada garis bawah (_) di depan TransactionFormViewState
   _TransactionFormViewState createState() => _TransactionFormViewState();
 }
 
 class _TransactionFormViewState extends State<TransactionFormView> {
-  // 1. Variabel yang dibutuhkan
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   
-  // Variabel untuk nampung pilihan kategori dan tanggal
   int? _selectedCategoryId;
   DateTime _selectedDate = DateTime.now();
 
-  // Dummy data kategori (Nanti bisa diganti ambil dari database)
+  // Repository buat nyambung ke DB
+  final _transactionRepository = TransactionRepository();
+
+  // Dummy Kategori (ID-nya harus sama kayak yang di database_helper)
   final List<Map<String, dynamic>> categories = [
     {'id': 1, 'name': 'Makanan'},
     {'id': 2, 'name': 'Transportasi'},
@@ -59,7 +61,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
           key: _formKey,
           child: ListView( 
             children: [
-              // Input Nominal
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
@@ -82,7 +83,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 16), 
 
-              // Dropdown Pilih Kategori
               DropdownButtonFormField<int>(
                 decoration: InputDecoration(
                   labelText: 'Kategori',
@@ -106,7 +106,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 16),
 
-              // Pilih Tanggal
               InkWell(
                 onTap: _pickDate,
                 child: InputDecorator(
@@ -123,7 +122,6 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 16),
 
-              // Input Catatan
               TextFormField(
                 controller: _noteController,
                 decoration: InputDecoration(
@@ -135,21 +133,29 @@ class _TransactionFormViewState extends State<TransactionFormView> {
               ),
               SizedBox(height: 24), 
               
-              // Tombol Simpan
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   if (_formKey.currentState!.validate()) {
-                    print('=== DATA MAU DISIMPAN ===');
-                    print('Kategori ID : $_selectedCategoryId');
-                    print('Nominal     : ${_amountController.text}');
-                    print('Catatan     : ${_noteController.text}');
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Data Valid! Siap masuk database.'),
-                        backgroundColor: Colors.green,
-                      ),
+                    // Bikin object TransactionModel
+                    final newTransaction = TransactionModel(
+                      categoryId: _selectedCategoryId!,
+                      amount: double.parse(_amountController.text),
+                      date: '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}',
+                      note: _noteController.text.isEmpty ? null : _noteController.text,
                     );
+
+                    // Simpan ke SQLite
+                    await _transactionRepository.insertTransaction(newTransaction);
+
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Data berhasil disimpan ke Database!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                      Navigator.pop(context); // Balik ke halaman list
+                    }
                   }
                 },
                 style: ElevatedButton.styleFrom(
