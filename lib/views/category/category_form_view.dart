@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:pencatat_keuangan_pribadi/core/database/database_helper.dart';
-// Sesuaikan import database helper kamu
-// import '../../data/database_helper.dart'; 
+import 'package:provider/provider.dart';
+import '../../data/models/category.dart';
+import '../../viewmodels/category_viewmodel.dart';
 
 class CategoryFormView extends StatefulWidget {
-  final Map<String, dynamic>? category; // Null jika tambah, berisi data jika edit
-
-  const CategoryFormView({super.key, this.category});
+  const CategoryFormView({super.key});
 
   @override
   State<CategoryFormView> createState() => _CategoryFormViewState();
@@ -15,47 +13,34 @@ class CategoryFormView extends StatefulWidget {
 class _CategoryFormViewState extends State<CategoryFormView> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  String _selectedType = 'income'; // Default value
+  String _selectedType = 'expense'; // Default: pengeluaran
 
   @override
-  void initState() {
-    super.initState();
-    // Jika mode edit, isi form dengan data lama
-    if (widget.category != null) {
-      _nameController.text = widget.category!['name'];
-      _selectedType = widget.category!['type'];
-    }
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
   }
 
-  Future<void> _saveCategory() async {
+  void _saveCategory() async {
     if (_formKey.currentState!.validate()) {
-      final db = await DatabaseHelper().database; // Sesuaikan dengan helper kamu
-      
-      final data = {
-        'name': _nameController.text,
-        'type': _selectedType,
-      };
+      final newCategory = Category(
+        name: _nameController.text,
+        type: _selectedType,
+        createdAt: DateTime.now().toIso8601String(), // Tanggal hari ini
+      );
 
-      try {
-        if (widget.category == null) {
-          // Mode Tambah
-          await db.insert('categories', data);
-        } else {
-          // Mode Edit
-          await db.update(
-            'categories',
-            data,
-            where: 'id = ?',
-            whereArgs: [widget.category!['id']],
-          );
-        }
-        if (mounted) Navigator.pop(context, true); // Kembali dan kirim sinyal sukses
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal menyimpan: $e')),
-          );
-        }
+      // Panggil ViewModel untuk menyimpan
+      final success = await Provider.of<CategoryViewModel>(context, listen: false)
+          .addCategory(newCategory);
+
+      if (success && mounted) {
+        // Kembali ke halaman list dengan membawa nilai 'true'
+        Navigator.pop(context, true);
+      } else {
+        // Tampilkan pesan error jika gagal
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal menyimpan kategori')),
+        );
       }
     }
   }
@@ -64,32 +49,38 @@ class _CategoryFormViewState extends State<CategoryFormView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.category == null ? 'Tambah Kategori' : 'Edit Kategori'),
+        title: const Text('Tambah Kategori'),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
           key: _formKey,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
-                  labelText: 'Nama Kategori',
+                  labelText: 'Nama Kategori (Cth: Makan, Gaji)',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => value!.isEmpty ? 'Nama tidak boleh kosong' : null,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Nama tidak boleh kosong';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: _selectedType,
                 decoration: const InputDecoration(
-                  labelText: 'Tipe',
+                  labelText: 'Jenis',
                   border: OutlineInputBorder(),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'income', child: Text('Pemasukan (Income)')),
-                  DropdownMenuItem(value: 'expense', child: Text('Pengeluaran (Expense)')),
+                  DropdownMenuItem(value: 'expense', child: Text('Pengeluaran')),
+                  DropdownMenuItem(value: 'income', child: Text('Pemasukan')),
                 ],
                 onChanged: (value) {
                   setState(() {
@@ -98,13 +89,13 @@ class _CategoryFormViewState extends State<CategoryFormView> {
                 },
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _saveCategory,
-                  child: const Text('Simpan'),
+              ElevatedButton(
+                onPressed: _saveCategory,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-              )
+                child: const Text('Simpan Kategori'),
+              ),
             ],
           ),
         ),
