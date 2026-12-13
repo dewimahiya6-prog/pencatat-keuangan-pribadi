@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pencatat_keuangan_pribadi/core/database/database_helper.dart';
 // Sesuaikan import database helper kamu
 // import '../../data/database_helper.dart'; 
 
@@ -28,7 +29,7 @@ class _CategoryFormViewState extends State<CategoryFormView> {
 
   Future<void> _saveCategory() async {
     if (_formKey.currentState!.validate()) {
-      final db = DatabaseHelper().database; // Sesuaikan dengan helper kamu
+      final db = await DatabaseHelper().database; // Sesuaikan dengan helper kamu
       
       final data = {
         'name': _nameController.text,
