@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pencatat_keuangan_pribadi/core/database/database_helper.dart';
+import 'package:sqflite_common/sqlite_api.dart';
 // Sesuaikan import database helper kamu
 // import '../../data/database_helper.dart';
 import 'category_form_view.dart';
@@ -22,7 +24,7 @@ class _CategoryListViewState extends State<CategoryListView> {
 
   Future<void> _fetchCategories() async {
     setState(() => _isLoading = true);
-    final db = DatabaseHelper().database;
+    final db = await DatabaseHelper().database;
     final result = await db.query('categories');
     setState(() {
       _categories = result;
@@ -115,4 +117,8 @@ class _CategoryListViewState extends State<CategoryListView> {
       ),
     );
   }
+}
+
+extension on Future<Database> {
+  Future<void> delete(String s, {required String where, required List<int> whereArgs}) async {}
 }
