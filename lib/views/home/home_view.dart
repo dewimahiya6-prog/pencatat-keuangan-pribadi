@@ -4,6 +4,7 @@ import '../../viewmodels/summary_viewmodel.dart';
 import '../category/category_list_view.dart'; 
 import '../transaction/transaction_list_view.dart';
 
+
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -46,31 +47,35 @@ class _HomeViewState extends State<HomeView> {
                   const SizedBox(height: 30),
                   
                   // Tombol Navigasi ke Kategori (SUDAH DIPERBAIKI)
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const CategoryListView()),
-                      );
-                    },
-                    icon: const Icon(Icons.category),
-                    label: const Text('Lihat Kategori'),
-                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  ),
+                ElevatedButton.icon(
+  onPressed: () async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const CategoryListView()),
+    );
+    if (!mounted) return;
+    Provider.of<SummaryViewModel>(context, listen: false).hitungRingkasan();
+  },
+  icon: const Icon(Icons.category),
+  label: const Text('Lihat Kategori'),
+  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+),
                   const SizedBox(height: 12),
                   
                   // Tombol Navigasi ke Transaksi (SUDAH DIPERBAIKI)
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) =>TransactionListView()),
-                      );
-                    },
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('Lihat Transaksi'),
-                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  ),
+            ElevatedButton.icon(
+  onPressed: () async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => TransactionListView()),
+    );
+    if (!mounted) return;
+    Provider.of<SummaryViewModel>(context, listen: false).hitungRingkasan();
+  },
+  icon: const Icon(Icons.receipt_long),
+  label: const Text('Lihat Transaksi'),
+  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+),
                 ],
               ),
             ),

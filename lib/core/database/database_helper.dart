@@ -1,5 +1,6 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class DatabaseHelper {
   DatabaseHelper._internal();
@@ -14,28 +15,34 @@ class DatabaseHelper {
     return _database!;
   }
 
-  Future<Database> _initDatabase() async {
-    final path = join(await getDatabasesPath(), 'pencatat_keuangan.db');
-    return openDatabase(
-      path,
-      version: 2,
-      onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: _onCreate,
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          // Versi awal aplikasi pernah membuat tabel categories dengan kolom
-          // yang tidak konsisten. Tambahkan created_at bila belum tersedia.
-          final columns = await db.rawQuery('PRAGMA table_info(categories)');
-          final hasCreatedAt = columns.any((c) => c['name'] == 'created_at');
-          if (!hasCreatedAt) {
-            await db.execute("ALTER TABLE categories ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
-          }
-          final txColumns = await db.rawQuery('PRAGMA table_info(transactions)');
-          if (txColumns.isEmpty) await _createTransactions(db);
-        }
-      },
-    );
+ Future<Database> _initDatabase() async {
+  final String dbPath;
+  if (kIsWeb) {
+    // Di Web, cukup pakai nama database (tanpa path file)
+    dbPath = 'pencatat_keuangan.db';
+  } else {
+    // Di Android/desktop tetap pakai getDatabasesPath
+    dbPath = join(await getDatabasesPath(), 'pencatat_keuangan.db');
   }
+
+  return openDatabase(
+    dbPath,
+    version: 2,
+    onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
+    onCreate: _onCreate,
+    onUpgrade: (db, oldVersion, newVersion) async {
+      if (oldVersion < 2) {
+        final columns = await db.rawQuery('PRAGMA table_info(categories)');
+        final hasCreatedAt = columns.any((c) => c['name'] == 'created_at');
+        if (!hasCreatedAt) {
+          await db.execute("ALTER TABLE categories ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
+        }
+        final txColumns = await db.rawQuery('PRAGMA table_info(transactions)');
+        if (txColumns.isEmpty) await _createTransactions(db);
+      }
+    },
+  );
+}
 
   Future<void> _onCreate(Database db, int version) async {
     await db.execute('''

@@ -11,7 +11,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized(); 
 
   if (kIsWeb) {
-    databaseFactory = databaseFactoryFfiWeb;
+    databaseFactory = databaseFactoryFfiWebNoWebWorker;
   }
 
   runApp(
