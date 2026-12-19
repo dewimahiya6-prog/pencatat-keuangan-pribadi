@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/database_helper.dart';
+import '../core/database/database_helper.dart';
 import '../data/models/category.dart';
 
 class CategoryViewModel extends ChangeNotifier {

@@ -1,7 +1,8 @@
+
 class Category {
   final int? id;
   final String name;
-  final String type; // 'income' atau 'expense'
+  final String type;
   final String createdAt;
 
   Category({
@@ -16,16 +17,18 @@ class Category {
       'id': id,
       'name': name,
       'type': type,
-      'createdAt': createdAt,
+      'created_at': createdAt,
     };
   }
 
-  factory Category.fromMap(Map<String, dynamic> map) {
+  factory Category.fromMap(
+    Map<String, dynamic> map,
+  ) {
     return Category(
-      id: map['id'],
-      name: map['name'] ?? '',
-      type: map['type'] ?? '',
-      createdAt: map['createdAt'] ?? '',
+      id: map['id'] as int?,
+      name: map['name'] as String,
+      type: map['type'] as String,
+      createdAt: map['created_at'] as String,
     );
   }
 }
