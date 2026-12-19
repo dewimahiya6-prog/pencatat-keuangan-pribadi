@@ -11,9 +11,8 @@ class Category {
     required this.createdAt,
   });
 
-  Map<String, dynamic> toMap({bool includeId = false}) => {
-    if (includeId && id != null) 'id': id,
-    'name': name,
+Map<String, dynamic> toMap() => {
+  if (id != null) 'id': id,    'name': name,
     'type': type,
     'created_at': createdAt,
   };
