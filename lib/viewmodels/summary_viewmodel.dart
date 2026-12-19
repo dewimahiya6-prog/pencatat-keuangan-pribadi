@@ -1,43 +1,48 @@
+
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import '../core/database/database_helper.dart'; // Sesuaikan path ini jika folder database-mu berbeda
+import '../core/database/database_helper.dart';
 
 class SummaryViewModel extends ChangeNotifier {
   double _totalPemasukan = 0.0;
   double _totalPengeluaran = 0.0;
   bool _isLoading = false;
 
-  // Getter untuk diakses oleh UI (HomeView)
   double get totalPemasukan => _totalPemasukan;
   double get totalPengeluaran => _totalPengeluaran;
   double get saldo => _totalPemasukan - _totalPengeluaran;
   bool get isLoading => _isLoading;
 
-  // Fungsi untuk menghitung total dari SQLite
   Future<void> hitungRingkasan() async {
     _isLoading = true;
-    notifyListeners(); // Beritahu UI untuk menampilkan loading
+    notifyListeners();
 
     try {
       final db = await DatabaseHelper().database;
 
-      // Query SUM untuk Pemasukan (Income)
-      final List<Map<String, dynamic>> hasilPemasukan = await db.rawQuery(
-          "SELECT SUM(amount) as total FROM transactions WHERE type = 'income'");
-      
-      // Query SUM untuk Pengeluaran (Expense)
-      final List<Map<String, dynamic>> hasilPengeluaran = await db.rawQuery(
-          "SELECT SUM(amount) as total FROM transactions WHERE type = 'expense'");
+      final hasilPemasukan = await db.rawQuery('''
+        SELECT COALESCE(SUM(t.amount), 0) AS total
+        FROM transactions t
+        JOIN categories c ON t.category_id = c.id
+        WHERE c.type = 'income'
+      ''');
 
-      // Ambil nilai totalnya. Jika null (belum ada data), jadikan 0.0
-      _totalPemasukan = (hasilPemasukan.first['total'] as num?)?.toDouble() ?? 0.0;
-      _totalPengeluaran = (hasilPengeluaran.first['total'] as num?)?.toDouble() ?? 0.0;
+      final hasilPengeluaran = await db.rawQuery('''
+        SELECT COALESCE(SUM(t.amount), 0) AS total
+        FROM transactions t
+        JOIN categories c ON t.category_id = c.id
+        WHERE c.type = 'expense'
+      ''');
 
+      _totalPemasukan =
+          (hasilPemasukan.first['total'] as num).toDouble();
+
+      _totalPengeluaran =
+          (hasilPengeluaran.first['total'] as num).toDouble();
     } catch (e) {
-      debugPrint('Pesan debug');
+      debugPrint('Gagal menghitung ringkasan: $e');
     } finally {
       _isLoading = false;
-      notifyListeners(); // Beritahu UI kalau data sudah siap ditampilkan
+      notifyListeners();
     }
   }
 }

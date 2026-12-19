@@ -60,17 +60,31 @@ class _HomeViewState extends State<HomeView> {
                   const SizedBox(height: 12),
                   
                   // Tombol Navigasi ke Transaksi (SUDAH DIPERBAIKI)
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) =>  const TransactionListView()),
-                      );
-                    },
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('Lihat Transaksi'),
-                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  ),
+                  
+
+ElevatedButton.icon(
+  onPressed: () async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const TransactionListView(),
+      ),
+    );
+
+    if (!context.mounted) return;
+
+    await context
+        .read<SummaryViewModel>()
+        .hitungRingkasan();
+  },
+  icon: const Icon(Icons.receipt_long),
+  label: const Text('Lihat Transaksi'),
+  style: ElevatedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(vertical: 16),
+  ),
+),
+
+
                 ],
               ),
             ),
