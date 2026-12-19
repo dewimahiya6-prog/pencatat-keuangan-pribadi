@@ -64,7 +64,7 @@ class _HomeViewState extends State<HomeView> {
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) =>TransactionListView()),
+                        MaterialPageRoute(builder: (context) =>  const TransactionListView()),
                       );
                     },
                     icon: const Icon(Icons.receipt_long),

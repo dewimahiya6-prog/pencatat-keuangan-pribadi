@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../core/database/database_helper.dart'; // Sesuaikan path ini jika folder database-mu berbeda
 
 class SummaryViewModel extends ChangeNotifier {
@@ -33,7 +34,7 @@ class SummaryViewModel extends ChangeNotifier {
       _totalPengeluaran = (hasilPengeluaran.first['total'] as num?)?.toDouble() ?? 0.0;
 
     } catch (e) {
-      print("Error saat menghitung ringkasan: $e");
+      debugPrint('Pesan debug');
     } finally {
       _isLoading = false;
       notifyListeners(); // Beritahu UI kalau data sudah siap ditampilkan
