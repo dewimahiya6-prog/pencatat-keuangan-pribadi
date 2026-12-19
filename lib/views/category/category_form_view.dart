@@ -1,19 +1,41 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../data/models/category.dart';
 import '../../viewmodels/category_viewmodel.dart';
 
 class CategoryFormView extends StatefulWidget {
-  const CategoryFormView({super.key});
+  final Category? category;
+
+  const CategoryFormView({
+    super.key,
+    this.category,
+  });
 
   @override
-  State<CategoryFormView> createState() => _CategoryFormViewState();
+  State<CategoryFormView> createState() =>
+      _CategoryFormViewState();
 }
 
 class _CategoryFormViewState extends State<CategoryFormView> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  String _selectedType = 'expense'; // Default: pengeluaran
+
+  String _selectedType = 'expense';
+  bool _isSaving = false;
+
+  bool get isEditing => widget.category != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.category != null) {
+      _nameController.text = widget.category!.name;
+      _selectedType = widget.category!.type;
+    }
+  }
 
   @override
   void dispose() {
@@ -21,26 +43,69 @@ class _CategoryFormViewState extends State<CategoryFormView> {
     super.dispose();
   }
 
-  void _saveCategory() async {
-    if (_formKey.currentState!.validate()) {
-      final newCategory = Category(
-        name: _nameController.text,
+  Future<void> _saveCategory() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving) return;
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final category = Category(
+        id: widget.category?.id,
+        name: _nameController.text.trim(),
         type: _selectedType,
-        createdAt: DateTime.now().toIso8601String(), // Tanggal hari ini
+        createdAt: widget.category?.createdAt ??
+            DateTime.now().toIso8601String(),
       );
 
-      // Panggil ViewModel untuk menyimpan
-      final success = await Provider.of<CategoryViewModel>(context, listen: false)
-          .addCategory(newCategory);
+      final viewModel = context.read<CategoryViewModel>();
 
-      if (success && mounted) {
-        // Kembali ke halaman list dengan membawa nilai 'true'
+      final success = isEditing
+          ? await viewModel.updateCategory(category)
+          : await viewModel.addCategory(category);
+
+      if (!mounted) return;
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEditing
+                  ? 'Kategori berhasil diperbarui.'
+                  : 'Kategori berhasil ditambahkan.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+
         Navigator.pop(context, true);
       } else {
-        // Tampilkan pesan error jika gagal
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menyimpan kategori')),
+          SnackBar(
+            content: Text(
+              viewModel.errorMessage ??
+                  'Gagal menyimpan kategori.',
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
       }
     }
   }
@@ -49,10 +114,12 @@ class _CategoryFormViewState extends State<CategoryFormView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tambah Kategori'),
+        title: Text(
+          isEditing ? 'Edit Kategori' : 'Tambah Kategori',
+        ),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,
           child: Column(
@@ -60,41 +127,78 @@ class _CategoryFormViewState extends State<CategoryFormView> {
             children: [
               TextFormField(
                 controller: _nameController,
+                enabled: !_isSaving,
                 decoration: const InputDecoration(
-                  labelText: 'Nama Kategori (Cth: Makan, Gaji)',
+                  labelText: 'Nama Kategori',
+                  hintText: 'Contoh: Makanan, Gaji',
                   border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.category),
                 ),
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Nama tidak boleh kosong';
+                  if (value == null ||
+                      value.trim().isEmpty) {
+                    return 'Nama kategori tidak boleh kosong.';
                   }
+
                   return null;
                 },
               ),
+
               const SizedBox(height: 16),
+
               DropdownButtonFormField<String>(
-                value: _selectedType,
+                initialValue: _selectedType,
                 decoration: const InputDecoration(
-                  labelText: 'Jenis',
+                  labelText: 'Jenis Kategori',
                   border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.swap_vert),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'expense', child: Text('Pengeluaran')),
-                  DropdownMenuItem(value: 'income', child: Text('Pemasukan')),
+                  DropdownMenuItem(
+                    value: 'expense',
+                    child: Text('Pengeluaran'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'income',
+                    child: Text('Pemasukan'),
+                  ),
                 ],
-                onChanged: (value) {
-                  setState(() {
-                    _selectedType = value!;
-                  });
-                },
+                onChanged: _isSaving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() {
+                            _selectedType = value;
+                          });
+                        }
+                      },
               ),
+
               const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _saveCategory,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+
+              ElevatedButton.icon(
+                onPressed: _isSaving ? null : _saveCategory,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.save),
+                label: Text(
+                  _isSaving
+                      ? 'Menyimpan...'
+                      : isEditing
+                          ? 'Simpan Perubahan'
+                          : 'Simpan Kategori',
                 ),
-                child: const Text('Simpan Kategori'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 16,
+                  ),
+                ),
               ),
             ],
           ),
