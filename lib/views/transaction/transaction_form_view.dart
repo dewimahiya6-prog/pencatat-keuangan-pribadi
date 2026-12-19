@@ -1,19 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-
 import '../../data/models/category.dart';
 import '../../data/models/transaction_model.dart';
-import '../../viewmodels/category_viewmodel.dart';
-import '../../viewmodels/transaction_viewmodel.dart';
+import '../../data/repositories/category_repository.dart';
+import '../../data/repositories/transaction_repository.dart';
 
 class TransactionFormView extends StatefulWidget {
-  final TransactionModel? transaction;
-
-  const TransactionFormView({
-    super.key,
-    this.transaction,
-  });
-
+  const TransactionFormView({super.key});
   @override
   State<TransactionFormView> createState() => _TransactionFormViewState();
 }
@@ -22,294 +14,85 @@ class _TransactionFormViewState extends State<TransactionFormView> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
-
+  final _categoryRepository = CategoryRepository();
+  final _transactionRepository = TransactionRepository();
+  List<Category> _categories = [];
   int? _selectedCategoryId;
   DateTime _selectedDate = DateTime.now();
-  bool _isSaving = false;
-
-  bool get isEditing => widget.transaction != null;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Mengisi data ketika form digunakan untuk mengedit transaksi.
-    if (widget.transaction != null) {
-      final transaction = widget.transaction!;
-
-      _amountController.text = transaction.amount.toString();
-      _noteController.text = transaction.note ?? '';
-      _selectedCategoryId = transaction.categoryId;
-
-      _selectedDate = DateTime.tryParse(transaction.date) ?? DateTime.now();
-    }
-
-    // Mengambil daftar kategori dari SQLite.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<CategoryViewModel>().fetchCategories();
-      }
-    });
-  }
+  bool _loading = true;
+  bool _saving = false;
 
   @override
-  void dispose() {
-    _amountController.dispose();
-    _noteController.dispose();
-    super.dispose();
-  }
+  void initState() { super.initState(); _loadCategories(); }
 
-  // Mengubah tanggal menjadi format YYYY-MM-DD.
-  String _formatDate(DateTime date) {
-    final year = date.year;
-    final month = date.month.toString().padLeft(2, '0');
-    final day = date.day.toString().padLeft(2, '0');
-
-    return '$year-$month-$day';
-  }
-
-  // Memilih tanggal transaksi.
-  Future<void> _pickDate() async {
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-    );
-
-    if (pickedDate != null && mounted) {
-      setState(() {
-        _selectedDate = pickedDate;
-      });
-    }
-  }
-
-  // Menyimpan transaksi baru atau memperbarui transaksi.
-  Future<void> _saveTransaction() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() {
-      _isSaving = true;
-    });
-
-    final transaction = TransactionModel(
-      id: widget.transaction?.id,
-      categoryId: _selectedCategoryId!,
-      amount: double.parse(_amountController.text.trim()),
-      date: _formatDate(_selectedDate),
-      note: _noteController.text.trim().isEmpty
-          ? null
-          : _noteController.text.trim(),
-    );
-
+  Future<void> _loadCategories() async {
     try {
-      final viewModel = context.read<TransactionViewModel>();
-
-      final success = isEditing
-          ? await viewModel.updateTransaction(transaction)
-          : await viewModel.addTransaction(transaction);
-
+      final data = await _categoryRepository.getAllCategories();
       if (!mounted) return;
-
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isEditing
-                  ? 'Transaksi berhasil diperbarui!'
-                  : 'Transaksi berhasil disimpan!',
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        Navigator.pop(context, true);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              viewModel.errorMessage ?? 'Gagal menyimpan transaksi.',
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      setState(() { _categories = data; _loading = false; });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Terjadi kesalahan: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
-      }
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isEditing ? 'Edit Transaksi' : 'Tambah Transaksi',
-        ),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              // Input nominal transaksi.
-              TextFormField(
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Nominal',
-                  hintText: 'Contoh: 50000',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.money),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nominal tidak boleh kosong';
-                  }
+  void dispose() { _amountController.dispose(); _noteController.dispose(); super.dispose(); }
 
-                  final amount = double.tryParse(value.trim());
-
-                  if (amount == null || amount <= 0) {
-                    return 'Nominal harus lebih dari 0';
-                  }
-
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Dropdown kategori dari database SQLite.
-              Consumer<CategoryViewModel>(
-                builder: (context, categoryVM, child) {
-                  if (categoryVM.isLoading) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
-                  }
-
-                  final categories = categoryVM.categories;
-
-                  final selectedId = categories.any(
-                    (category) => category.id == _selectedCategoryId,
-                  )
-                      ? _selectedCategoryId
-                      : null;
-
-                  return DropdownButtonFormField<int>(
-                    initialValue: selectedId,
-                    decoration: const InputDecoration(
-                      labelText: 'Kategori',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.category),
-                    ),
-                    hint: const Text('Pilih Kategori'),
-                    items: categories
-                        .where(
-                      (category) => category.id != null,
-                    )
-                        .map((Category category) {
-                      return DropdownMenuItem<int>(
-                        value: category.id,
-                        child: Text(category.name),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedCategoryId = value;
-                      });
-                    },
-                    validator: (value) {
-                      if (value == null) {
-                        return 'Kategori wajib dipilih';
-                      }
-
-                      return null;
-                    },
-                  );
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Pemilihan tanggal transaksi.
-              InkWell(
-                onTap: _pickDate,
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Tanggal',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.calendar_today),
-                  ),
-                  child: Text(
-                    _formatDate(_selectedDate),
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Input catatan transaksi.
-              TextFormField(
-                controller: _noteController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan (Opsional)',
-                  hintText: 'Misalnya: Beli makan siang',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.note),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Tombol simpan transaksi.
-              ElevatedButton(
-                onPressed: _isSaving ? null : _saveTransaction,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                  ),
-                ),
-                child: _isSaving
-                    ? const CircularProgressIndicator(
-                        color: Colors.white,
-                      )
-                    : Text(
-                        isEditing ? 'Simpan Perubahan' : 'Simpan Transaksi',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(context: context, initialDate: _selectedDate,
+      firstDate: DateTime(2000), lastDate: DateTime(2100));
+    if (picked != null) setState(() => _selectedDate = picked);
   }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final date = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
+    try {
+      await _transactionRepository.insertTransaction(TransactionModel(
+        categoryId: _selectedCategoryId!,
+        amount: double.parse(_amountController.text.trim()),
+        date: date,
+        note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
+      ));
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menyimpan transaksi: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Tambah Transaksi')),
+    body: _loading ? const Center(child: CircularProgressIndicator()) : Padding(
+      padding: const EdgeInsets.all(16),
+      child: _categories.isEmpty
+        ? const Center(child: Text('Tambahkan kategori terlebih dahulu sebelum membuat transaksi.'))
+        : Form(key: _formKey, child: ListView(children: [
+          TextFormField(controller: _amountController, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Nominal', border: OutlineInputBorder(), prefixIcon: Icon(Icons.money)),
+            validator: (v) { final n = double.tryParse(v ?? ''); return n == null || n <= 0 ? 'Masukkan nominal lebih dari 0' : null; }),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<int>(
+            value: _selectedCategoryId,
+            decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
+            items: _categories.map((c) => DropdownMenuItem(value: c.id,
+              child: Text('${c.name} (${c.type == 'income' ? 'Pemasukan' : 'Pengeluaran'})'))).toList(),
+            onChanged: (v) => setState(() => _selectedCategoryId = v),
+            validator: (v) => v == null ? 'Kategori wajib dipilih' : null,
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today),
+            label: Text('${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}')),
+          const SizedBox(height: 16),
+          TextFormField(controller: _noteController, decoration: const InputDecoration(labelText: 'Catatan (Opsional)', border: OutlineInputBorder())),
+          const SizedBox(height: 24),
+          ElevatedButton(onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Menyimpan...' : 'Simpan Transaksi')),
+        ])),
+    ),
+  );
 }

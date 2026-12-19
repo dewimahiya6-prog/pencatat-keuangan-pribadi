@@ -1,120 +1,44 @@
-
 import 'package:flutter/material.dart';
-import '../core/database/database_helper.dart';
 import '../data/models/category.dart';
+import '../data/repositories/category_repository.dart';
 
 class CategoryViewModel extends ChangeNotifier {
-  final DatabaseHelper _dbHelper = DatabaseHelper();
-
+  final CategoryRepository _repository = CategoryRepository();
   List<Category> _categories = [];
   bool _isLoading = false;
-  String? _errorMessage;
-
-  List<Category> get categories => _categories;
+  List<Category> get categories => List.unmodifiable(_categories);
   bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
 
-  // Mengambil seluruh data kategori dari SQLite
   Future<void> fetchCategories() async {
     _isLoading = true;
-    _errorMessage = null;
     notifyListeners();
-
-    try {
-      final db = await _dbHelper.database;
-
-      final maps = await db.query(
-        'categories',
-        orderBy: 'id DESC',
-      );
-
-      _categories = maps
-          .map((map) => Category.fromMap(map))
-          .toList();
-    } catch (e) {
-      _errorMessage = 'Gagal mengambil kategori: $e';
-      debugPrint(_errorMessage);
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    try { _categories = await _repository.getAllCategories(); }
+    catch (e) { debugPrint('Gagal mengambil kategori: $e'); }
+    finally { _isLoading = false; notifyListeners(); }
   }
 
-  // Menambahkan kategori
   Future<bool> addCategory(Category category) async {
     try {
-      final db = await _dbHelper.database;
-
-      await db.insert(
-        'categories',
-        category.toMap(),
-      );
-
+      await _repository.insertCategory(category);
       await fetchCategories();
       return true;
-    } catch (e) {
-      _errorMessage = 'Gagal menambahkan kategori: $e';
-      debugPrint(_errorMessage);
-      notifyListeners();
-      return false;
-    }
+    } catch (e) { debugPrint('Gagal menambah kategori: $e'); return false; }
   }
 
-  // Mengedit kategori
   Future<bool> updateCategory(Category category) async {
-    if (category.id == null) {
-      _errorMessage = 'ID kategori tidak ditemukan.';
-      notifyListeners();
-      return false;
-    }
-
     try {
-      final db = await _dbHelper.database;
-
-      final result = await db.update(
-        'categories',
-        category.toMap(),
-        where: 'id = ?',
-        whereArgs: [category.id],
-      );
-
-      if (result == 0) {
-        _errorMessage = 'Kategori tidak ditemukan.';
-        notifyListeners();
-        return false;
-      }
-
+      final changed = await _repository.updateCategory(category);
       await fetchCategories();
-      return true;
-    } catch (e) {
-      _errorMessage = 'Gagal mengubah kategori: $e';
-      debugPrint(_errorMessage);
-      notifyListeners();
-      return false;
-    }
+      return changed > 0;
+    } catch (e) { debugPrint('Gagal mengubah kategori: $e'); return false; }
   }
 
-  // Menghapus kategori
   Future<bool> deleteCategory(int id) async {
     try {
-      final db = await _dbHelper.database;
-
-      await db.delete(
-        'categories',
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-
+      if (await _repository.isUsed(id)) return false;
+      final deleted = await _repository.deleteCategory(id);
       await fetchCategories();
-      return true;
-    } catch (e) {
-      _errorMessage =
-          'Kategori tidak dapat dihapus karena masih digunakan '
-          'atau terjadi kesalahan database.';
-
-      debugPrint('Error deleting category: $e');
-      notifyListeners();
-      return false;
-    }
+      return deleted > 0;
+    } catch (e) { debugPrint('Gagal menghapus kategori: $e'); return false; }
   }
 }

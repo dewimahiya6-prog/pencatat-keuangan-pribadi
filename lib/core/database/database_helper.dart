@@ -1,66 +1,64 @@
-
-import 'package:flutter/foundation.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
-  static final DatabaseHelper _instance =
-      DatabaseHelper._internal();
-
-  factory DatabaseHelper() => _instance;
-
   DatabaseHelper._internal();
+  static final DatabaseHelper _instance = DatabaseHelper._internal();
+  factory DatabaseHelper() => _instance;
 
   static Database? _database;
 
   Future<Database> get database async {
-    if (_database != null) {
-      return _database!;
-    }
-
+    if (_database != null) return _database!;
     _database = await _initDatabase();
     return _database!;
   }
 
   Future<Database> _initDatabase() async {
-    final String dbPath;
-
-    if (kIsWeb) {
-      dbPath = 'pencatat_keuangan.db';
-    } else {
-      dbPath = join(
-        await getDatabasesPath(),
-        'pencatat_keuangan.db',
-      );
-    }
-
-    return await openDatabase(
-      dbPath,
-      version: 1,
-
-      onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON');
-      },
-
+    final path = join(await getDatabasesPath(), 'pencatat_keuangan.db');
+    return openDatabase(
+      path,
+      version: 2,
+      onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _onCreate,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          // Versi awal aplikasi pernah membuat tabel categories dengan kolom
+          // yang tidak konsisten. Tambahkan created_at bila belum tersedia.
+          final columns = await db.rawQuery('PRAGMA table_info(categories)');
+          final hasCreatedAt = columns.any((c) => c['name'] == 'created_at');
+          if (!hasCreatedAt) {
+            await db.execute("ALTER TABLE categories ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
+          }
+          final txColumns = await db.rawQuery('PRAGMA table_info(transactions)');
+          if (txColumns.isEmpty) await _createTransactions(db);
+        }
+      },
     );
   }
 
-  Future<void> _onCreate(
-    Database db,
-    int version,
-  ) async {
-
+  Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE categories (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
-        type TEXT NOT NULL
-          CHECK(type IN ('income', 'expense')),
+        type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
         created_at TEXT NOT NULL
       )
     ''');
+    await _createTransactions(db);
+    final now = DateTime.now().toIso8601String();
+    for (final item in [
+      {'name': 'Makanan', 'type': 'expense'},
+      {'name': 'Transportasi', 'type': 'expense'},
+      {'name': 'Gaji', 'type': 'income'},
+      {'name': 'Belanja', 'type': 'expense'},
+    ]) {
+      await db.insert('categories', {...item, 'created_at': now});
+    }
+  }
 
+  Future<void> _createTransactions(Database db) async {
     await db.execute('''
       CREATE TABLE transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,36 +66,8 @@ class DatabaseHelper {
         amount REAL NOT NULL CHECK(amount > 0),
         date TEXT NOT NULL,
         note TEXT,
-        FOREIGN KEY (category_id)
-          REFERENCES categories(id)
-          ON DELETE RESTRICT
+        FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE RESTRICT
       )
     ''');
-
-    final now = DateTime.now().toIso8601String();
-
-    await db.insert('categories', {
-      'name': 'Makanan',
-      'type': 'expense',
-      'created_at': now,
-    });
-
-    await db.insert('categories', {
-      'name': 'Transportasi',
-      'type': 'expense',
-      'created_at': now,
-    });
-
-    await db.insert('categories', {
-      'name': 'Gaji',
-      'type': 'income',
-      'created_at': now,
-    });
-
-    await db.insert('categories', {
-      'name': 'Belanja',
-      'type': 'expense',
-      'created_at': now,
-    });
   }
 }

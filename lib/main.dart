@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'viewmodels/summary_viewmodel.dart';
 import 'viewmodels/category_viewmodel.dart'; // TAMBAHKAN INI
 import 'views/home/home_view.dart';
-import 'viewmodels/transaction_viewmodel.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized(); 
@@ -20,8 +19,7 @@ void main() {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (context) => SummaryViewModel()),
-        ChangeNotifierProvider(create: (context) => CategoryViewModel()), 
-        ChangeNotifierProvider(create: (context) => TransactionViewModel()),
+        ChangeNotifierProvider(create: (context) => CategoryViewModel()), // TAMBAHKAN INI
       ],
       child: const MyApp(),
     ),
