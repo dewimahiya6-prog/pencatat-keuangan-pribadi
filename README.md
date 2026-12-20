@@ -344,21 +344,22 @@ Hasil saat pemeriksaan terakhir:
 
 ## 10. Hasil Uji Manual
 
-Pengujian manual dilakukan langsung pada aplikasi yang dijalankan di Android Emulator dan dicek melalui terminal.
+Pengujian manual dilakukan pada aplikasi yang berjalan di Android (emulator/perangkat Android) dengan data fiktif.
 
 | No | Skenario | Langkah Singkat | Media | Hasil | Keterangan |
 |----|----------|-----------------|-------|-------|------------|
-| 1 | Menjalankan aplikasi | `flutter run` ke emulator | Android Emulator (Medium Phone API 37.2) | Berhasil | Aplikasi terbuka sampai halaman Ringkasan Keuangan |
-| 2 | Tampilan awal ringkasan | Buka halaman Ringkasan sebelum ada transaksi | Android Emulator | Berhasil | Total Pemasukan Rp 0, Total Pengeluaran Rp 0, Saldo Rp 0 |
-| 3 | Membuka form kategori | Klik tombol menuju Tambah Kategori | Android Emulator | Berhasil | Form Nama Kategori dan Jenis Kategori tampil |
-| 4 | Membuka form transaksi | Klik tombol menuju Tambah Transaksi | Android Emulator | Berhasil | Form Nominal, Kategori, Tanggal, Catatan tampil |
-| 5 | Menampilkan daftar kategori dari database | Buka halaman Daftar Kategori | Android Emulator | Berhasil | Kategori `makanan` (Pengeluaran) tampil dari database |
-| 6 | Menjalankan pengujian otomatis | `flutter test` | Terminal | Berhasil | 7 tes lulus (`+7: All tests passed!`) |
-| 7 | Menjalankan analisis kode | `flutter analyze` | Terminal | Berhasil | Tidak ada error, 24 info/lint ringan |
-| 8 | Menambah kategori melalui Web/Chrome | Jalankan `flutter run -d chrome`, isi form kategori, klik Simpan | Chrome | Gagal | Muncul pesan `Gagal menyimpan kategori. Periksa kembali data.` dan log `Unsupported operation: unsupported result null (null)`; IndexedDB belum terbentuk |
-| 9 | Verifikasi tambah transaksi, perubahan saldo, ubah/hapus transaksi, dan filter | Uji di Android Emulator setelah perbaikan `home_view.dart` | Android Emulator | Perlu verifikasi ulang saat demo | Perbaikan refresh ringkasan sudah diterapkan; tombol ubah/hapus transaksi dan filter belum terhubung ke UI |
-
-> **Catatan kejujuran pengujian:** Baris nomor 9 ditandai perlu verifikasi ulang saat demo karena pada saat README ini disusun, pengujian lengkap alur transaksi di emulator belum terdokumentasi seluruhnya. Saat demo, dosen dapat melihat langsung hasilnya di emulator.
+| 1 | Menjalankan aplikasi | Jalankan aplikasi | Android | Berhasil | Sampai halaman Ringkasan Keuangan |
+| 2 | Ringkasan awal kosong | Buka halaman Ringkasan sebelum ada transaksi | Android | Berhasil | Total Pemasukan Rp 0, Pengeluaran Rp 0, Saldo Rp 0 |
+| 3 | Tambah kategori | Tambah kategori `minum` (Pengeluaran) | Android | Berhasil | Kategori tersimpan dan tampil di daftar |
+| 4 | Ubah kategori | Ubah `makanan` menjadi `Makanan Ringan` | Android | Berhasil | Perubahan tampil di daftar kategori |
+| 5 | Hapus kategori tidak terpakai | Hapus kategori `minum` | Android | Berhasil | Muncul pesan "Kategori berhasil dihapus" |
+| 6 | Hapus kategori terpakai | Coba hapus `Makanan Ringan` yang sudah dipakai transaksi | Android | Berhasil dicegah | Muncul pesan "Kategori tidak dapat dihapus karena sudah digunakan transaksi" |
+| 7 | Tambah transaksi | Tambah transaksi Rp 25.000 kategori `Makanan Ringan`, tanggal 20/12/2026 | Android | Berhasil | Transaksi tersimpan dan muncul di daftar |
+| 8 | Daftar transaksi | Buka halaman Daftar Transaksi | Android | Berhasil | Menampilkan transaksi Rp 30.000, Rp 25.000, dan Rp 50 (beli kopi) |
+| 9 | Pembaruan ringkasan saldo | Kembali ke halaman Ringkasan Keuangan setelah transaksi | Android | Berhasil | Total Pengeluaran Rp 55.050, Saldo Rp -55.050 (30.000 + 25.000 + 50) |
+| 10 | Menjalankan pengujian otomatis | `flutter test` | Terminal | Berhasil | 7 tes lulus (`+7: All tests passed!`) |
+| 11 | Analisis statis kode | `flutter analyze` | Terminal | Berhasil | Tidak ada error, 24 info/lint ringan |
+| 12 | Menambah kategori via Web/Chrome | Jalankan `flutter run -d chrome` lalu simpan kategori | Chrome | Gagal | Muncul `Unsupported operation: unsupported result null (null)`; IndexedDB kosong |
 
 ---
 
@@ -375,6 +376,13 @@ Semua data berikut adalah **data fiktif** dan aman digunakan saat demonstrasi. T
 | Belanja | Pengeluaran (`expense`) |
 | Kopi | Pengeluaran (`expense`) |
 | Uang Saku | Pemasukan (`income`) |
+
+### 11.2 Contoh Transaksi Fiktif
+| Tanggal | Kategori | Nominal | Catatan |
+|---------|----------|---------|---------|
+| 2026-12-20 | Makanan Ringan | Rp 30.000 | Tanpa Catatan |
+| 2026-12-20 | Makanan Ringan | Rp 25.000 | Tanpa Catatan |
+| 2026-12-20 | Makanan Ringan | Rp 50 | beli kopi |
 
 ### 11.2 Contoh Transaksi Fiktif
 | Tanggal | Kategori | Nominal | Catatan |
